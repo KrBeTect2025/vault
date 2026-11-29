@@ -1,6 +1,8 @@
 package com.vault.common;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -21,6 +23,26 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
         problem.setProperty("code", e.code());
         return problem;
+    }
+
+    /**
+     * The database's own constraints are the last safety net. The one we expect to
+     * hit in practice: two different requests racing with the same Idempotency-Key.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail handleConstraint(DataIntegrityViolationException e) {
+        String message = String.valueOf(e.getMostSpecificCause().getMessage());
+        if (message.contains("one_use_per_key")) {
+            return handleApi(new Errors.IdempotencyKeyReused());
+        }
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "the request conflicts with existing data");
+        problem.setProperty("code", "conflict");
+        return problem;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail handleUnreadable(HttpMessageNotReadableException e) {
+        return handleApi(new Errors.BadRequest("the request body is missing or is not valid JSON"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

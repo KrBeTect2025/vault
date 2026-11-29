@@ -53,6 +53,27 @@ public abstract class ApiTest {
                 json(result, "$.accessToken"), result.getResponse().getCookie("vault_refresh"));
     }
 
+    protected org.springframework.test.web.servlet.ResultActions topUp(TestUser user, long paise, String key) throws Exception {
+        var request = post("/api/wallet/top-ups")
+                .header("Authorization", user.bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amountPaise\":" + paise + "}");
+        if (key != null) {
+            request.header("Idempotency-Key", key);
+        }
+        return mvc.perform(request);
+    }
+
+    protected long balanceOf(TestUser user) throws Exception {
+        MvcResult result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/wallet").header("Authorization", user.bearer())).andReturn();
+        return ((Number) json(result, "$.balancePaise")).longValue();
+    }
+
+    protected static String newKey() {
+        return java.util.UUID.randomUUID().toString();
+    }
+
     @SuppressWarnings("unchecked")
     protected static <T> T json(MvcResult result, String path) throws Exception {
         return (T) JsonPath.read(result.getResponse().getContentAsString(), path);

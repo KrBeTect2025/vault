@@ -40,4 +40,29 @@ public final class Errors {
             super(HttpStatus.UNAUTHORIZED, "invalid_refresh_token", message);
         }
     }
+
+    public static final class InsufficientBalance extends ApiException {
+        public InsufficientBalance(String message) {
+            super(HttpStatus.UNPROCESSABLE_CONTENT, "insufficient_balance", message);
+        }
+    }
+
+    public static final class LimitExceeded extends ApiException {
+        public LimitExceeded(String message) {
+            super(HttpStatus.UNPROCESSABLE_CONTENT, "limit_exceeded", message);
+        }
+    }
+
+    public static final class AccountFrozen extends ApiException {
+        public AccountFrozen() {
+            super(HttpStatus.FORBIDDEN, "account_frozen", "this account is frozen: it can receive money but not send or add any");
+        }
+    }
+
+    public static final class IdempotencyKeyReused extends ApiException {
+        public IdempotencyKeyReused() {
+            super(HttpStatus.CONFLICT, "idempotency_key_reused",
+                    "this Idempotency-Key was already used for a different request");
+        }
+    }
 }
