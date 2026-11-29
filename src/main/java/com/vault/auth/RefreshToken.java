@@ -2,6 +2,8 @@ package com.vault.auth;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,8 +36,15 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "revoke_reason")
+    private RevokeReason revokeReason;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** Why a token stopped working. Only ROTATED matters for theft detection. */
+    enum RevokeReason { ROTATED, LOGOUT, REUSE_DETECTED }
 
     protected RefreshToken() {
     }
@@ -56,9 +65,15 @@ public class RefreshToken {
         return !now.isBefore(expiresAt);
     }
 
-    void revoke(Instant now) {
+    /** Already swapped for a newer token: seeing it again means someone copied it. */
+    boolean wasRotated() {
+        return revokeReason == RevokeReason.ROTATED;
+    }
+
+    void revoke(Instant now, RevokeReason reason) {
         if (revokedAt == null) {
             revokedAt = now;
+            revokeReason = reason;
         }
     }
 

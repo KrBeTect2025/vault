@@ -97,6 +97,19 @@ class AuthFlowTest extends ApiTest {
         mvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void aLoggedOutTokenIsRefusedWithoutATheftAlarm(@org.springframework.beans.factory.annotation.Autowired
+                                                    com.vault.audit.AuditEventRepository audit) throws Exception {
+        TestUser gina = signup("Gina");
+        mvc.perform(post("/api/auth/logout").cookie(gina.refresh())).andExpect(status().isNoContent());
+        // e.g. the tab reloaded before the browser deleted the cookie
+        mvc.perform(post("/api/auth/refresh").cookie(gina.refresh()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("this session has ended; please log in again"));
+        assertThat(audit.findAll()).noneMatch(e -> java.util.Objects.equals(gina.id(), e.getTargetUserId())
+                && e.getAction() == com.vault.audit.AuditAction.REFRESH_TOKEN_REUSED);
+    }
+
     private org.springframework.test.web.servlet.ResultActions signupRaw(String name, String email, String phone) throws Exception {
         return mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
                 {"fullName":"%s","email":"%s","phone":"%s","password":"long-enough-1"}

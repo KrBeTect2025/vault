@@ -91,7 +91,11 @@ public class TokenService {
         RefreshToken token = refreshTokens.findByTokenHash(hash(rawToken))
                 .orElseThrow(() -> new Errors.InvalidRefreshToken("unknown refresh token"));
         if (token.isRevoked()) {
-            refreshTokens.revokeFamily(token.getFamilyId(), now);
+            if (!token.wasRotated()) {
+                // logged out (or already shut down): just ask for a new login, no alarm
+                throw new Errors.InvalidRefreshToken("this session has ended; please log in again");
+            }
+            refreshTokens.revokeFamily(token.getFamilyId(), now, RefreshToken.RevokeReason.REUSE_DETECTED);
             audit.record(AuditAction.REFRESH_TOKEN_REUSED, null, token.getUserId(),
                     "an already-used refresh token was presented; all sessions from that login revoked");
             throw new Errors.InvalidRefreshToken("refresh token was already used; signed out everywhere for safety");
@@ -99,7 +103,7 @@ public class TokenService {
         if (token.isExpired(now)) {
             throw new Errors.InvalidRefreshToken("refresh token expired; please log in again");
         }
-        token.revoke(now);
+        token.revoke(now, RefreshToken.RevokeReason.ROTATED);
         return new Rotation(token.getUserId(), store(token.getUserId(), token.getFamilyId()));
     }
 
@@ -107,7 +111,8 @@ public class TokenService {
     @Transactional
     public void revoke(String rawToken) {
         refreshTokens.findByTokenHash(hash(rawToken))
-                .ifPresent(token -> refreshTokens.revokeFamily(token.getFamilyId(), clock.instant()));
+                .ifPresent(token -> refreshTokens.revokeFamily(token.getFamilyId(), clock.instant(),
+                        RefreshToken.RevokeReason.LOGOUT));
     }
 
     private String store(Long userId, UUID familyId) {
