@@ -1,0 +1,16 @@
+# Local database for development. `./mvnw spring-boot:run` starts it automatically
+# (spring-boot-docker-compose), so there is nothing to run by hand.
+services:
+  postgres:
+    image: 'postgres:17'
+    environment:
+      - 'POSTGRES_DB=vault'
+      - 'POSTGRES_USER=vault'
+      - 'POSTGRES_PASSWORD=vault'
+    ports:
+      - '5432'
+    volumes:
+      - 'vault-data:/var/lib/postgresql/data'
+
+volumes:
+  vault-data:
