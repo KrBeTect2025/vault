@@ -167,12 +167,9 @@ public class PaymentService {
     }
 
     TransactionView viewFor(Transaction tx, Wallet viewer) {
-        long signed = tx.getFrom().getId().equals(viewer.getId()) ? -tx.getAmountPaise() : tx.getAmountPaise();
-        long balanceAfter = entries.findByTransactionIdAndWalletId(tx.getId(), viewer.getId())
-                .map(e -> e.getBalanceAfterPaise())
-                .orElse(viewer.getBalancePaise());
-        return new TransactionView(tx.getPublicId(), tx.type(), signed, tx.describeFor(viewer),
-                tx.getNote(), balanceAfter, tx.getCreatedAt());
+        return entries.findByTransactionIdAndWalletId(tx.getId(), viewer.getId())
+                .map(TransactionView::of)
+                .orElseThrow(() -> new IllegalStateException("transaction " + tx.getId() + " has no line for wallet " + viewer.getId()));
     }
 
     static void requireValidKey(String key) {
