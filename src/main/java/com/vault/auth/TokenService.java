@@ -1,5 +1,7 @@
 package com.vault.auth;
 
+import com.vault.audit.AuditAction;
+import com.vault.audit.AuditLog;
 import com.vault.common.Errors;
 import com.vault.config.VaultProperties;
 import com.vault.user.User;
@@ -39,14 +41,16 @@ public class TokenService {
     private final JwtEncoder jwtEncoder;
     private final RefreshTokenRepository refreshTokens;
     private final VaultProperties properties;
+    private final AuditLog audit;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public TokenService(JwtEncoder jwtEncoder, RefreshTokenRepository refreshTokens,
-                        VaultProperties properties, Clock clock) {
+                        VaultProperties properties, AuditLog audit, Clock clock) {
         this.jwtEncoder = jwtEncoder;
         this.refreshTokens = refreshTokens;
         this.properties = properties;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -88,6 +92,8 @@ public class TokenService {
                 .orElseThrow(() -> new Errors.InvalidRefreshToken("unknown refresh token"));
         if (token.isRevoked()) {
             refreshTokens.revokeFamily(token.getFamilyId(), now);
+            audit.record(AuditAction.REFRESH_TOKEN_REUSED, null, token.getUserId(),
+                    "an already-used refresh token was presented; all sessions from that login revoked");
             throw new Errors.InvalidRefreshToken("refresh token was already used; signed out everywhere for safety");
         }
         if (token.isExpired(now)) {

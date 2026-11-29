@@ -1,5 +1,7 @@
 package com.vault.payment;
 
+import com.vault.audit.AuditAction;
+import com.vault.audit.AuditLog;
 import com.vault.common.Errors;
 import com.vault.common.Money;
 import com.vault.config.VaultProperties;
@@ -49,16 +51,18 @@ public class PaymentService {
     private final TransactionRepository transactions;
     private final LedgerEntryRepository entries;
     private final LedgerService ledger;
+    private final AuditLog audit;
     private final VaultProperties properties;
     private final Clock clock;
 
     public PaymentService(WalletRepository wallets, UserRepository users, TransactionRepository transactions, LedgerEntryRepository entries,
-                          LedgerService ledger, VaultProperties properties, Clock clock) {
+                          LedgerService ledger, AuditLog audit, VaultProperties properties, Clock clock) {
         this.wallets = wallets;
         this.users = users;
         this.transactions = transactions;
         this.entries = entries;
         this.ledger = ledger;
+        this.audit = audit;
         this.properties = properties;
         this.clock = clock;
     }
@@ -89,6 +93,7 @@ public class PaymentService {
         mine.requireCanSpend();
         TopUp topUp = ledger.record(new TopUp(amountPaise, locked.get(fundingId), mine, userId,
                 idempotencyKey, fingerprint, clock.instant()));
+        audit.record(AuditAction.TOP_UP, userId, userId, Money.format(amountPaise) + " (" + topUp.getPublicId() + ")");
         return new Outcome(viewFor(topUp, mine), false);
     }
 
@@ -129,6 +134,8 @@ public class PaymentService {
         }
         Transfer transfer = ledger.record(new Transfer(amountPaise, from, locked.get(toId), cleanNote, senderId,
                 idempotencyKey, fingerprint, clock.instant()));
+        audit.record(AuditAction.TRANSFER, senderId, receiver.getId(),
+                Money.format(amountPaise) + " (" + transfer.getPublicId() + ")");
         return new Outcome(viewFor(transfer, from), false);
     }
 

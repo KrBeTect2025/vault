@@ -1,6 +1,9 @@
 package com.vault.user;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
 
@@ -14,4 +17,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
 
     boolean existsByPhone(String phone);
+
+    /** Name, email or phone contains the (lower-case) text. */
+    @Query("""
+            select u from User u
+            where lower(u.fullName) like concat('%', :text, '%')
+               or u.email like concat('%', :text, '%')
+               or u.phone like concat('%', :text, '%')""")
+    Page<User> search(String text, Pageable pageable);
 }
