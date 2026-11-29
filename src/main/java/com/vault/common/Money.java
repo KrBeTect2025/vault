@@ -2,7 +2,7 @@ package com.vault.common;
 
 /**
  * Money is always a {@code long} number of paise. This class only formats it
- * for people, using Indian digit grouping: 10000000 paise is "Rs 1,00,000.00".
+ * for people, using Indian digit grouping: 10000000 paise is "₹1,00,000.00".
  */
 public final class Money {
 
@@ -10,9 +10,18 @@ public final class Money {
     }
 
     public static String format(long paise) {
+        return withSymbol(paise, "₹");
+    }
+
+    /** "Rs 1,00,000.00", for places whose font has no rupee sign (the PDF statement). */
+    public static String formatAscii(long paise) {
+        return withSymbol(paise, "Rs ");
+    }
+
+    private static String withSymbol(long paise, String symbol) {
         String sign = paise < 0 ? "-" : "";
         long abs = Math.abs(paise);
-        return sign + "Rs " + groupIndian(abs / 100) + "." + String.format("%02d", abs % 100);
+        return sign + symbol + groupIndian(abs / 100) + "." + String.format("%02d", abs % 100);
     }
 
     /** 1234567 becomes "12,34,567": the last three digits, then groups of two. */

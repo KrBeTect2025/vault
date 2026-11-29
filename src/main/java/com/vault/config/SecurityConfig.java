@@ -32,6 +32,11 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
+                // Content Security Policy: the browser only runs scripts and styles served by Vault
+                // itself, never inline ones, so injected markup can't execute. No framing (clickjacking).
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                                + "connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/hello", "/actuator/health", "/api/auth/**").permitAll()

@@ -50,10 +50,10 @@ class PdfStatementWriter implements StatementWriter {
             document.add(new Paragraph("Vault statement", TITLE));
             document.add(new Paragraph(s.ownerName() + "  |  " + s.ownerEmail() + "  |  " + month, BODY));
             document.add(new Paragraph(" "));
-            document.add(new Paragraph("Opening balance: " + Money.format(s.openingBalancePaise())
-                    + "      Money in: " + Money.format(s.totalInPaise())
-                    + "      Money out: " + Money.format(s.totalOutPaise())
-                    + "      Closing balance: " + Money.format(s.closingBalancePaise()), BODY));
+            document.add(new Paragraph("Opening balance: " + Money.formatAscii(s.openingBalancePaise())
+                    + "      Money in: " + Money.formatAscii(s.totalInPaise())
+                    + "      Money out: " + Money.formatAscii(s.totalOutPaise())
+                    + "      Closing balance: " + Money.formatAscii(s.closingBalancePaise()), BODY));
             document.add(new Paragraph(" "));
 
             PdfPTable table = new PdfPTable(new float[] {2.2f, 4.5f, 2.3f, 2.3f, 2.4f});
@@ -68,9 +68,9 @@ class PdfStatementWriter implements StatementWriter {
                 String description = line.note() == null ? line.description() : line.description() + "\n" + line.note();
                 table.addCell(cell(line.at().format(WHEN), Element.ALIGN_LEFT));
                 table.addCell(cell(description, Element.ALIGN_LEFT));
-                table.addCell(cell(line.amountPaise() < 0 ? Money.format(-line.amountPaise()) : "", Element.ALIGN_RIGHT));
-                table.addCell(cell(line.amountPaise() > 0 ? Money.format(line.amountPaise()) : "", Element.ALIGN_RIGHT));
-                table.addCell(cell(Money.format(line.balanceAfterPaise()), Element.ALIGN_RIGHT));
+                table.addCell(cell(line.amountPaise() < 0 ? Money.formatAscii(-line.amountPaise()) : "", Element.ALIGN_RIGHT));
+                table.addCell(cell(line.amountPaise() > 0 ? Money.formatAscii(line.amountPaise()) : "", Element.ALIGN_RIGHT));
+                table.addCell(cell(Money.formatAscii(line.balanceAfterPaise()), Element.ALIGN_RIGHT));
             }
             if (s.lines().isEmpty()) {
                 PdfPCell none = cell("No transactions this month.", Element.ALIGN_LEFT);

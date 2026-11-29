@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vault</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/app.js" defer></script>
+</head>
+<body>
+
+<!-- ================= signed out ================= -->
+<main id="auth-view" class="auth" hidden>
+  <div class="auth-card">
+    <div class="brand brand-lg"><span class="brand-mark">V</span> Vault</div>
+    <p class="muted">Send money to anyone with an email or phone number.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab is-active" data-auth-tab="login" type="button">Log in</button>
+      <button class="tab" data-auth-tab="signup" type="button">Create account</button>
+    </div>
+
+    <form id="login-form" class="stack" novalidate>
+      <label>Email or phone<input name="login" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="form-error" data-error></p>
+      <button class="btn btn-primary" type="submit">Log in</button>
+    </form>
+
+    <form id="signup-form" class="stack" novalidate hidden>
+      <label>Full name<input name="fullName" autocomplete="name" required></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Mobile number<input name="phone" inputmode="tel" autocomplete="tel" placeholder="98765 43210" required></label>
+      <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required>
+        <small class="muted">At least 8 characters.</small></label>
+      <p class="form-error" data-error></p>
+      <button class="btn btn-primary" type="submit">Create account</button>
+    </form>
+  </div>
+</main>
+
+<!-- ================= signed in ================= -->
+<div id="app-view" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">V</span> Vault</div>
+    <nav class="topnav">
+      <button class="link is-active" data-page="wallet" type="button">Wallet</button>
+      <button class="link" data-page="admin" type="button" hidden id="admin-link">Admin</button>
+    </nav>
+    <div class="who">
+      <span id="who-name"></span>
+      <button id="logout" class="btn btn-ghost btn-sm" type="button">Log out</button>
+    </div>
+  </header>
+
+  <!-- ---------- wallet page ---------- -->
+  <main id="wallet-page" class="page">
+    <section class="balance-card">
+      <div>
+        <p class="eyebrow">Balance</p>
+        <p class="balance" id="balance">&nbsp;</p>
+      </div>
+      <span class="pill" id="wallet-status"></span>
+    </section>
+    <p class="banner" id="frozen-banner" hidden>
+      This account is frozen. You can still receive money, but you can't send or add any. Contact support.
+    </p>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Send money</h2>
+        <form id="send-form" class="stack" novalidate>
+          <label>To<input name="to" placeholder="Email or phone number" required></label>
+          <label>Amount (₹)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
+          <label>Note <small class="muted">optional</small><input name="note" maxlength="140"></label>
+          <p class="form-error" data-error></p>
+          <button class="btn btn-primary" type="submit">Send</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Add money</h2>
+        <form id="topup-form" class="stack" novalidate>
+          <label>Amount (₹)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
+          <div class="chips">
+            <button class="chip" type="button" data-amount="500">+500</button>
+            <button class="chip" type="button" data-amount="1000">+1,000</button>
+            <button class="chip" type="button" data-amount="5000">+5,000</button>
+          </div>
+          <p class="muted small">Demo top-up: money arrives instantly, up to ₹1,00,000 at a time.</p>
+          <p class="form-error" data-error></p>
+          <button class="btn btn-secondary" type="submit">Add money</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Activity</h2>
+        <div class="tabs tabs-sm" role="tablist">
+          <button class="tab is-active" data-direction="all" type="button">All</button>
+          <button class="tab" data-direction="in" type="button">In</button>
+          <button class="tab" data-direction="out" type="button">Out</button>
+        </div>
+      </div>
+      <ul class="activity" id="activity"></ul>
+      <p class="muted empty" id="activity-empty" hidden>No transactions yet. Add money to get started.</p>
+      <button class="btn btn-ghost" id="load-more" type="button" hidden>Load more</button>
+    </section>
+
+    <section class="card statement">
+      <h2>Statement</h2>
+      <form id="statement-form" class="row" novalidate>
+        <label>Month<input name="month" type="month" required></label>
+        <button class="btn btn-ghost" type="submit" data-format="csv">Download CSV</button>
+        <button class="btn btn-ghost" type="submit" data-format="pdf">Download PDF</button>
+      </form>
+      <p class="form-error" data-error></p>
+    </section>
+  </main>
+
+  <!-- ---------- admin page ---------- -->
+  <main id="admin-page" class="page" hidden>
+    <section class="card">
+      <div class="card-head">
+        <h2>Ledger health</h2>
+        <button class="btn btn-ghost btn-sm" id="ledger-check" type="button">Run check</button>
+      </div>
+      <p id="ledger-result" class="muted">Recomputes every balance from the ledger and compares.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Users</h2>
+        <form id="user-search" class="row" novalidate>
+          <input name="search" placeholder="Search name, email or phone">
+          <button class="btn btn-ghost btn-sm" type="submit">Search</button>
+        </form>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead>
+          <tbody id="users"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Audit log</h2>
+      <ul class="audit" id="audit"></ul>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
