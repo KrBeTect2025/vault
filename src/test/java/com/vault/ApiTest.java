@@ -64,6 +64,15 @@ public abstract class ApiTest {
         return mvc.perform(request);
     }
 
+    protected org.springframework.test.web.servlet.ResultActions send(TestUser from, String to, long paise, String key)
+            throws Exception {
+        return mvc.perform(post("/api/transfers")
+                .header("Authorization", from.bearer())
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"to\":\"%s\",\"amountPaise\":%d,\"note\":\"test\"}".formatted(to, paise)));
+    }
+
     protected long balanceOf(TestUser user) throws Exception {
         MvcResult result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .get("/api/wallet").header("Authorization", user.bearer())).andReturn();

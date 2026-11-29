@@ -7,13 +7,19 @@ import com.vault.ledger.LedgerEntryRepository;
 import com.vault.ledger.LedgerService;
 import com.vault.ledger.TopUp;
 import com.vault.ledger.Transaction;
+import com.vault.ledger.Transfer;
 import com.vault.ledger.TransactionRepository;
+import com.vault.user.Contacts;
+import com.vault.user.User;
+import com.vault.user.UserRepository;
 import com.vault.wallet.Wallet;
 import com.vault.wallet.WalletRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,15 +45,17 @@ public class PaymentService {
     static final long MIN_AMOUNT_PAISE = 100; // Rs 1
 
     private final WalletRepository wallets;
+    private final UserRepository users;
     private final TransactionRepository transactions;
     private final LedgerEntryRepository entries;
     private final LedgerService ledger;
     private final VaultProperties properties;
     private final Clock clock;
 
-    public PaymentService(WalletRepository wallets, TransactionRepository transactions, LedgerEntryRepository entries,
+    public PaymentService(WalletRepository wallets, UserRepository users, TransactionRepository transactions, LedgerEntryRepository entries,
                           LedgerService ledger, VaultProperties properties, Clock clock) {
         this.wallets = wallets;
+        this.users = users;
         this.transactions = transactions;
         this.entries = entries;
         this.ledger = ledger;
@@ -82,6 +90,61 @@ public class PaymentService {
         TopUp topUp = ledger.record(new TopUp(amountPaise, locked.get(fundingId), mine, userId,
                 idempotencyKey, fingerprint, clock.instant()));
         return new Outcome(viewFor(topUp, mine), false);
+    }
+
+    @Transactional
+    public Outcome transfer(Long senderId, String recipient, long amountPaise, String note, String idempotencyKey) {
+        requireValidKey(idempotencyKey);
+        long dailyLimit = properties.limits().dailySendLimitPaise();
+        requireAmountBetween(amountPaise, MIN_AMOUNT_PAISE, dailyLimit, "a transfer");
+        String cleanNote = note == null || note.isBlank() ? null : note.strip();
+        if (cleanNote != null && cleanNote.length() > 140) {
+            throw new Errors.BadRequest("the note can be at most 140 characters");
+        }
+
+        User receiver = findRecipient(recipient);
+        if (receiver.getId().equals(senderId)) {
+            throw new Errors.BadRequest("you cannot send money to yourself");
+        }
+        Long fromId = wallets.findIdByOwnerId(senderId).orElseThrow(() -> new Errors.NotFound("no wallet"));
+        Long toId = wallets.findIdByOwnerId(receiver.getId()).orElseThrow(() -> new Errors.NotFound("no wallet"));
+        String fingerprint = Transfer.TYPE + ":" + toId + ":" + amountPaise + ":" + cleanNote;
+
+        Optional<Outcome> earlier = replay(senderId, fromId, idempotencyKey, fingerprint);
+        if (earlier.isPresent()) {
+            return earlier.get();
+        }
+        Map<Long, Wallet> locked = lock(fromId, toId);
+        earlier = replay(senderId, fromId, idempotencyKey, fingerprint);
+        if (earlier.isPresent()) {
+            return earlier.get();
+        }
+
+        Wallet from = locked.get(fromId);
+        from.requireCanSpend(); // a frozen receiver is fine: frozen means "receive only"
+        long sentToday = transactions.totalSentSince(fromId, startOfToday());
+        if (sentToday + amountPaise > dailyLimit) {
+            throw new Errors.LimitExceeded("daily limit is " + Money.format(dailyLimit) + "; you have "
+                    + Money.format(dailyLimit - sentToday) + " left today");
+        }
+        Transfer transfer = ledger.record(new Transfer(amountPaise, from, locked.get(toId), cleanNote, senderId,
+                idempotencyKey, fingerprint, clock.instant()));
+        return new Outcome(viewFor(transfer, from), false);
+    }
+
+    private User findRecipient(String recipient) {
+        if (recipient == null || recipient.isBlank()) {
+            throw new Errors.BadRequest("say who to send to: an email or a phone number");
+        }
+        Optional<User> found = Contacts.looksLikeEmail(recipient)
+                ? users.findByEmail(Contacts.normalizeEmail(recipient))
+                : Contacts.normalizePhone(recipient).flatMap(users::findByPhone);
+        return found.orElseThrow(() -> new Errors.NotFound("no Vault user with that email or phone"));
+    }
+
+    /** Midnight today in India, as an instant: the daily limit resets then. */
+    private Instant startOfToday() {
+        return LocalDate.now(clock.withZone(properties.zone())).atStartOfDay(properties.zone()).toInstant();
     }
 
     // ---- shared steps -------------------------------------------------------------------

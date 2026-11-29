@@ -35,6 +35,16 @@ public class PaymentController {
         return respond(payments.topUp(CurrentUser.id(token), request.amountPaise(), key));
     }
 
+    public record TransferRequest(String to, long amountPaise, String note) {
+    }
+
+    @PostMapping("/api/transfers")
+    ResponseEntity<TransactionView> transfer(@AuthenticationPrincipal Jwt token,
+                                             @RequestHeader(name = "Idempotency-Key", required = false) String key,
+                                             @RequestBody TransferRequest request) {
+        return respond(payments.transfer(CurrentUser.id(token), request.to(), request.amountPaise(), request.note(), key));
+    }
+
     static ResponseEntity<TransactionView> respond(PaymentService.Outcome outcome) {
         return ResponseEntity.status(outcome.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
                 .header("Idempotent-Replayed", Boolean.toString(outcome.replayed()))
