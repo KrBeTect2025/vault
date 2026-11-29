@@ -17,3 +17,18 @@ management:
     web:
       exposure:
         include: health
+
+vault:
+  zone: Asia/Kolkata               # "today" for the daily limit means midnight to midnight IST
+  jwt:
+    secret: ${VAULT_JWT_SECRET:}   # base64, at least 32 bytes; empty = random per start (dev only)
+    access-token-ttl: 15m
+  refresh:
+    ttl: 7d
+    cookie-secure: true
+  limits:
+    top-up-max-paise: 10000000     # Rs 1,00,000 per top-up
+    daily-send-limit-paise: 5000000 # Rs 50,000 per day
+  admin:
+    email: ${VAULT_ADMIN_EMAIL:}
+    password: ${VAULT_ADMIN_PASSWORD:}
