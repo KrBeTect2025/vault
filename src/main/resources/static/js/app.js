@@ -4,9 +4,13 @@
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
 const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
-const state = { user: null, direction: "all", page: 0, userSearch: "" };
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }); // yyyy-mm-dd in IST
+const dayName = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+
+const state = { user: null, direction: "all", page: 0, userSearch: "", lastDay: null, demo: { enabled: false, accounts: [] } };
 
 // ---------- small helpers ----------
 
@@ -80,6 +84,7 @@ function showApp(user) {
   $("#auth-view").hidden = true;
   $("#app-view").hidden = false;
   $("#who-name").textContent = user.fullName;
+  renderQuickPay();
   const isAdmin = user.role === "ADMIN";
   $("#admin-link").hidden = !isAdmin;
   $('[data-page="wallet"]').hidden = isAdmin; // admins have no wallet
@@ -112,10 +117,23 @@ async function loadActivity(reset) {
   const query = "?direction=" + state.direction + "&page=" + state.page + "&size=10";
   const result = await Api.get("/api/wallet/transactions" + query);
   const list = $("#activity");
-  if (reset) list.replaceChildren();
-  for (const tx of result.items) list.append(activityRow(tx));
+  if (reset) { list.replaceChildren(); state.lastDay = null; }
+  for (const tx of result.items) {
+    const day = dayKey.format(new Date(tx.createdAt));
+    if (day !== state.lastDay) {
+      state.lastDay = day;
+      list.append(el("li", { class: "day", text: dayLabel(day, tx.createdAt) }));
+    }
+    list.append(activityRow(tx));
+  }
   $("#activity-empty").hidden = result.totalItems > 0;
   $("#load-more").hidden = state.page + 1 >= result.totalPages;
+}
+
+function dayLabel(day, at) {
+  const today = dayKey.format(new Date());
+  const yesterday = dayKey.format(new Date(Date.now() - 86_400_000));
+  return day === today ? "Today" : day === yesterday ? "Yesterday" : dayName.format(new Date(at));
 }
 
 function activityRow(tx) {
@@ -124,7 +142,7 @@ function activityRow(tx) {
     text: tx.type === "TOP_UP" ? "+" : initials(tx.description) });
   const what = el("div", { class: "what" }, [
     el("strong", { text: tx.description }),
-    el("span", { text: [when.format(new Date(tx.createdAt)), tx.note].filter(Boolean).join("  ·  ") }),
+    el("span", { text: [time.format(new Date(tx.createdAt)), tx.note].filter(Boolean).join("  ·  ") }),
   ]);
   const amount = el("div", { class: "amount" }, [
     el("strong", { class: incoming ? "is-in" : "", text: (incoming ? "+" : "-") + Money.format(Math.abs(tx.amountPaise)) }),
@@ -162,6 +180,87 @@ async function downloadStatement(form, format) {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+// ---------- public demo ----------
+
+async function loadDemo() {
+  try {
+    const response = await fetch("/api/demo");
+    if (response.ok) state.demo = await response.json();
+  } catch { /* no demo info: the page works as a normal login */ }
+  if (!state.demo.enabled) return;
+  $$(".demo-only").forEach(node => { node.hidden = false; });
+  const box = $("#demo-accounts");
+  for (const account of state.demo.accounts) {
+    const admin = account.role === "ADMIN";
+    const button = el("button", { class: "demo-account", type: "button" }, [
+      el("span", { class: "avatar" + (admin ? "" : " is-in"), text: admin ? "A" : initials(account.name) }),
+      el("div", {}, [el("span", { text: account.name }), el("small", { text: admin ? "Admin view" : "Wallet" })]),
+    ]);
+    button.addEventListener("click", async () => {
+      $$(".demo-account").forEach(b => { b.disabled = true; });
+      try {
+        showApp((await Api.login(account.login, state.demo.password)).user);
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        $$(".demo-account").forEach(b => { b.disabled = false; });
+      }
+    });
+    box.append(button);
+  }
+  $("#demo-box").hidden = false;
+}
+
+/** Demo people the signed-in user can pay with one tap. */
+function demoFriends() {
+  if (!state.demo.enabled || !state.user) return [];
+  return state.demo.accounts.filter(a => a.role === "USER" && a.login !== state.user.email);
+}
+
+function renderQuickPay() {
+  const box = $("#quick-pay");
+  box.replaceChildren();
+  for (const friend of demoFriends()) {
+    const chip = el("button", { class: "chip", type: "button", text: "Pay " + friend.name.split(" ")[0] });
+    chip.addEventListener("click", () => { $("#send-form").to.value = friend.login; $("#send-form").amount.focus(); });
+    box.append(chip);
+  }
+  box.hidden = box.childElementCount === 0;
+}
+
+function tryResult(text, bad) {
+  const out = $("#try-result");
+  out.textContent = text;
+  out.classList.toggle("is-bad", Boolean(bad));
+  out.hidden = false;
+}
+
+// The same payment, sent twice at the same moment with one idempotency key.
+async function tryDoublePayment(button) {
+  const friend = demoFriends()[0];
+  if (!friend) return;
+  button.disabled = true;
+  try {
+    const before = (await Api.get("/api/wallet")).balancePaise;
+    const key = crypto.randomUUID();
+    const body = { to: friend.login, amountPaise: 100, note: "Idempotency test" };
+    const [first, second] = await Promise.all([
+      Api.post("/api/transfers", body, { "Idempotency-Key": key }),
+      Api.post("/api/transfers", body, { "Idempotency-Key": key }),
+    ]);
+    const after = (await Api.get("/api/wallet")).balancePaise;
+    const same = first.id === second.id;
+    tryResult("2 requests sent, " + (same ? "1 payment made" : "2 payments made") + ": both got transaction "
+      + first.id.slice(0, 8) + (same ? "" : " / " + second.id.slice(0, 8)) + ", and your balance moved by "
+      + Money.format(before - after) + ", not " + Money.format(200) + ".", !same);
+    await refreshWallet();
+  } catch (error) {
+    tryResult(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // ---------- admin page ----------
@@ -278,6 +377,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     loadUsers();
   });
   $("#ledger-check").addEventListener("click", runLedgerCheck);
+
+  $("#try-double").addEventListener("click", e => tryDoublePayment(e.currentTarget));
+  $("#try-limit").addEventListener("click", () => {
+    const form = $("#send-form");
+    const friend = demoFriends()[0];
+    if (friend) form.to.value = friend.login;
+    form.amount.value = "60000";
+    form.note.value = "Testing the limit";
+    form.scrollIntoView({ behavior: "smooth", block: "center" });
+    tryResult("Filled in. Press Send and watch the server refuse it.");
+  });
+
+  await loadDemo();
 
   // Back after a reload? The refresh cookie gets a new access token without a login.
   try {

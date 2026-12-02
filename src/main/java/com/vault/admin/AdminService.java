@@ -5,6 +5,8 @@ import com.vault.audit.AuditEvent;
 import com.vault.audit.AuditEventRepository;
 import com.vault.audit.AuditLog;
 import com.vault.common.Errors;
+import com.vault.config.VaultProperties;
+import com.vault.demo.DemoAccounts;
 import com.vault.history.HistoryService.PageView;
 import com.vault.ledger.LedgerEntryRepository;
 import com.vault.user.Role;
@@ -30,9 +32,11 @@ public class AdminService {
     private final LedgerEntryRepository entries;
     private final AuditEventRepository auditEvents;
     private final AuditLog audit;
+    private final boolean demo;
 
     public AdminService(UserRepository users, WalletRepository wallets, LedgerEntryRepository entries,
-                        AuditEventRepository auditEvents, AuditLog audit) {
+                        AuditEventRepository auditEvents, AuditLog audit, VaultProperties properties) {
+        this.demo = properties.demo() != null && properties.demo().enabled();
         this.users = users;
         this.wallets = wallets;
         this.entries = entries;
@@ -59,6 +63,8 @@ public class AdminService {
     public PageView<UserRow> users(String search, int page, int size) {
         Page<User> result = search == null || search.isBlank()
                 ? users.findAll(PageRequest.of(page, size, Sort.by("id")))
+                : demo
+                ? users.searchByName(search.trim().toLowerCase(), PageRequest.of(page, size, Sort.by("id")))
                 : users.search(search.trim().toLowerCase(), PageRequest.of(page, size, Sort.by("id")));
         return new PageView<>(result.map(this::row).getContent(), page, size,
                 result.getTotalElements(), result.getTotalPages());
@@ -113,8 +119,21 @@ public class AdminService {
 
     private UserRow row(User user) {
         Wallet wallet = wallets.findByOwnerId(user.getId()).orElse(null);
-        return new UserRow(user.getId(), user.getFullName(), user.getEmail(), user.getPhone(), user.getRole(),
+        // On the public demo anyone can be the admin, so visitors' own contact details stay hidden.
+        boolean hide = demo && !DemoAccounts.isDemo(user.getEmail());
+        return new UserRow(user.getId(), user.getFullName(),
+                hide ? maskEmail(user.getEmail()) : user.getEmail(),
+                hide ? maskPhone(user.getPhone()) : user.getPhone(), user.getRole(),
                 wallet == null ? null : wallet.getBalancePaise(), wallet == null ? null : wallet.getStatus(),
                 user.getCreatedAt());
+    }
+
+    static String maskEmail(String email) {
+        int at = email.indexOf('@');
+        return at <= 0 ? "•••" : email.charAt(0) + "•••" + email.substring(at);
+    }
+
+    static String maskPhone(String phone) {
+        return phone.length() <= 4 ? "••••" : "••••••" + phone.substring(phone.length() - 4);
     }
 }

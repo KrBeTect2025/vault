@@ -25,4 +25,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
                or u.email like concat('%', :text, '%')
                or u.phone like concat('%', :text, '%')""")
     Page<User> search(String text, Pageable pageable);
+
+    /** Name contains the (lower-case) text. The public demo searches by name only. */
+    @Query("select u from User u where lower(u.fullName) like concat('%', :text, '%')")
+    Page<User> searchByName(String text, Pageable pageable);
 }

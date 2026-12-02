@@ -12,9 +12,25 @@
 
 <!-- ================= signed out ================= -->
 <main id="auth-view" class="auth" hidden>
-  <div class="auth-card">
+  <section class="auth-intro">
     <div class="brand brand-lg"><span class="brand-mark">V</span> Vault</div>
-    <p class="muted">Send money to anyone with an email or phone number.</p>
+    <h1>A wallet where 100 payments at once can't create money.</h1>
+    <p class="lead">Send money to anyone with an email or phone number. Under the hood: the parts that make payment software hard.</p>
+    <ol class="features">
+      <li><strong>Simultaneous payments</strong><span>Wallet rows are locked in a fixed order, so 100 parallel payments from &#8377;2,500 let exactly 25 through, with no deadlocks.</span></li>
+      <li><strong>Retries never pay twice</strong><span>Every payment carries an idempotency key; the same request sent again returns the first result.</span></li>
+      <li><strong>Provable balances</strong><span>A double-entry ledger where every transaction sums to zero, and an admin check that recomputes every balance.</span></li>
+    </ol>
+    <p class="stack-line">Java 21 &middot; Spring Boot &middot; PostgreSQL &middot; JWT &middot; 50+ tests &middot;
+      <a href="https://github.com/KrBeTect2025/vault" target="_blank" rel="noopener">Source on GitHub</a></p>
+  </section>
+
+  <div class="auth-card">
+    <section class="demo-box" id="demo-box" hidden>
+      <p class="demo-title">Try the demo, no sign-up</p>
+      <div class="demo-accounts" id="demo-accounts"></div>
+      <p class="muted small">A shared public demo with play money. It resets every hour.</p>
+    </section>
 
     <div class="tabs" role="tablist">
       <button class="tab is-active" data-auth-tab="login" type="button">Log in</button>
@@ -34,6 +50,7 @@
       <label>Mobile number<input name="phone" inputmode="tel" autocomplete="tel" placeholder="98765 43210" required></label>
       <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required>
         <small class="muted">At least 8 characters.</small></label>
+      <p class="muted small demo-only" hidden>This is a public demo: please don't use your real email or number.</p>
       <p class="form-error" data-error></p>
       <button class="btn btn-primary" type="submit">Create account</button>
     </form>
@@ -43,7 +60,7 @@
 <!-- ================= signed in ================= -->
 <div id="app-view" hidden>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">V</span> Vault</div>
+    <div class="brand"><span class="brand-mark">V</span> Vault <span class="demo-pill demo-only" hidden>Demo</span></div>
     <nav class="topnav">
       <button class="link is-active" data-page="wallet" type="button">Wallet</button>
       <button class="link" data-page="admin" type="button" hidden id="admin-link">Admin</button>
@@ -67,11 +84,33 @@
       This account is frozen. You can still receive money, but you can't send or add any. Contact support.
     </p>
 
+    <section class="card try demo-only" hidden>
+      <h2>Things to try</h2>
+      <ul class="try-list">
+        <li>
+          <div><strong>Pay twice with one tap</strong>
+            <span class="muted">Sends the same &#8377;1 payment twice at the same moment, with one idempotency key.</span></div>
+          <button class="btn btn-ghost btn-sm" id="try-double" type="button">Run it</button>
+        </li>
+        <li>
+          <div><strong>Break the daily limit</strong>
+            <span class="muted">Fills in &#8377;60,000. One transfer, and one day of sending, are both capped at &#8377;50,000.</span></div>
+          <button class="btn btn-ghost btn-sm" id="try-limit" type="button">Fill it in</button>
+        </li>
+        <li>
+          <div><strong>Check the books</strong>
+            <span class="muted">Log out, log in as Demo Admin and run the ledger check, or freeze someone.</span></div>
+        </li>
+      </ul>
+      <p class="try-result" id="try-result" hidden></p>
+    </section>
+
     <div class="grid-2">
       <section class="card">
         <h2>Send money</h2>
         <form id="send-form" class="stack" novalidate>
           <label>To<input name="to" placeholder="Email or phone number" required></label>
+          <div class="chips" id="quick-pay" hidden></div>
           <label>Amount (₹)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
           <label>Note <small class="muted">optional</small><input name="note" maxlength="140"></label>
           <p class="form-error" data-error></p>
@@ -152,6 +191,11 @@
     </section>
   </main>
 </div>
+
+<footer class="foot">
+  Vault, a portfolio project by Krish Rathore &middot;
+  <a href="https://github.com/KrBeTect2025/vault" target="_blank" rel="noopener">Source on GitHub</a>
+</footer>
 
 <div class="toast" id="toast" role="status" hidden></div>
 </body>

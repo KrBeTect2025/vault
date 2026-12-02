@@ -19,5 +19,7 @@ services:
         sync: false
       - key: VAULT_ADMIN_PASSWORD           # at least 12 characters
         sync: false
+      - key: VAULT_DEMO                     # public demo with one-click accounts
+        value: "true"
       - key: DB_POOL_SIZE                   # Neon's free tier allows few connections
         value: "5"

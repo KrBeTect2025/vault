@@ -38,3 +38,5 @@ vault:
   admin:
     email: ${VAULT_ADMIN_EMAIL:}
     password: ${VAULT_ADMIN_PASSWORD:}
+  demo:
+    enabled: ${VAULT_DEMO:false}   # public demo: seeded accounts, one-click login, masked contacts

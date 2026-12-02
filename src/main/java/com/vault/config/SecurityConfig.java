@@ -39,7 +39,7 @@ public class SecurityConfig {
                                 + "connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/hello", "/actuator/health", "/api/auth/**").permitAll()
+                        .requestMatchers("/api/hello", "/api/demo", "/actuator/health", "/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()) // static web pages

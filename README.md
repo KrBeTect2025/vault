@@ -10,6 +10,12 @@ The focus is on what makes money software hard: payments that arrive at the same
 |---|---|
 | ![Admin](docs/screenshots/admin.png) | ![Phone](docs/screenshots/mobile.png) |
 
+## Try the demo
+
+With `VAULT_DEMO=true` the app becomes a public demo: the login page offers one-click accounts (three people with a little history, and an admin), and a "Things to try" card sends the same payment twice at the same moment to show it is charged once. The demo resets every hour (frozen demo wallets unfrozen, empty ones refilled), and since anyone can be the admin, visitors' own emails and phone numbers are masked in the admin view and can't be searched.
+
+![Login](docs/screenshots/login.png)
+
 ## Features
 
 - **Accounts**: sign up with name, email, Indian mobile number and password; log in with email or phone.
@@ -109,7 +115,7 @@ VAULT_ADMIN_EMAIL=admin@vault.local VAULT_ADMIN_PASSWORD=change-me-please ./mvnw
 Then open http://localhost:8080. PostgreSQL starts automatically from `compose.yaml`.
 
 ```bash
-./mvnw test   # 53 tests, against a real PostgreSQL started by Testcontainers
+./mvnw test   # 58 tests, against a real PostgreSQL started by Testcontainers
 ```
 
 ## Configuration
@@ -119,6 +125,7 @@ Then open http://localhost:8080. PostgreSQL starts automatically from `compose.y
 | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | database (not needed locally) |
 | `VAULT_JWT_SECRET` | base64, at least 32 bytes; if unset a random key is used and logins end on restart |
 | `VAULT_ADMIN_EMAIL`, `VAULT_ADMIN_PASSWORD` | creates the admin account at startup |
+| `VAULT_DEMO` | `true` turns on the public demo (seeded accounts with a published password) |
 | `PORT`, `DB_POOL_SIZE` | for hosting platforms |
 
 Deploying: `render.yaml` describes a Docker web service on Render with a Neon PostgreSQL database; the `Dockerfile` builds a small image that runs as a non-root user.
@@ -133,6 +140,7 @@ src/main/java/com/vault/
   payment/   top-ups and transfers: idempotency, locking, limits
   history/   activity and CSV/PDF statements
   admin/     admin API, admin bootstrap, ledger check
+  demo/      public demo: seeded accounts and the hourly reset
   audit/     audit log
   common/    errors, money formatting
   config/    security, JWT, settings
