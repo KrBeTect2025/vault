@@ -5,6 +5,7 @@ services:
     name: vault
     runtime: docker
     plan: free
+    region: singapore
     healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_DATASOURCE_URL          # jdbc:postgresql://<neon-host>/<db>?sslmode=require
