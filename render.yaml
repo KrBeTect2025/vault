@@ -24,3 +24,5 @@ services:
         value: "true"
       - key: DB_POOL_SIZE                   # Neon's free tier allows few connections
         value: "5"
+      - key: JAVA_TOOL_OPTIONS              # the free plan has 512 MB: leave room outside the heap
+        value: "-XX:MaxRAMPercentage=50 -XX:+UseSerialGC"
